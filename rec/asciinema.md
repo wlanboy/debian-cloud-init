@@ -1,4 +1,4 @@
-# record terminal
+# Terminal-Sessions mit asciinema aufzeichnen
 
 Dieses Dokument beschreibt, wie Terminal-Sessions mit [asciinema](https://asciinema.org/) aufgezeichnet und anschließend mit `agg` in animierte GIFs umgewandelt werden. Die erzeugten GIFs eignen sich zur Dokumentation von VM-Setup-Abläufen.
 

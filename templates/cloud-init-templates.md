@@ -1,4 +1,4 @@
-# Templates
+# cloud-init-Templates
 
 Dieser Ordner enthält die Bausteine, aus denen `debian_cloud_init/generator.py`
 (lokales KVM/libvirt) und `proxmox_cloud_init/generator.py` (Proxmox) zur Laufzeit
