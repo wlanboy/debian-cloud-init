@@ -15,7 +15,7 @@ A key component is the Python-based TUI, which guides you step-by-step through:
 - Creating QCOW2 disk images
 - Deploying to KVM/libvirt or Proxmox
 
-This makes cloud-init–based VM provisioning accessible even for users without prior experience.
+This makes cloud-init-based VM provisioning accessible even for users without prior experience.
 
 ## project structure
 The project ships two independent packages, one per backend:
@@ -92,7 +92,7 @@ uv run python -m debian_cloud_init.generator
 ```
 
 ### oneline mode
-Fragt alle Parameter interaktiv ab und gibt am Ende den fertigen Einzeiler-Befehl aus — inklusive gehashtem Passwort. Den Befehl kannst du dann direkt kopieren und ausführen.
+Fragt alle Parameter interaktiv ab und gibt am Ende den fertigen Einzeiler-Befehl aus, inklusive gehashtem Passwort. Den Befehl kannst du dann direkt kopieren und ausführen.
 
 ```bash
 uv run python -m debian_cloud_init.generator --oneline
@@ -149,35 +149,16 @@ uv run python -m debian_cloud_init.generator \
 
 ### templates
 The `templates/` directory contains files that are merged into the generated `cloud-init.yml`:
-- `cloud-init-template.yml` – base template (users and runcmd are overwritten by the generator)
-- `package-config.txt` – list of runcmd lines to execute (one per line)
-- `system-config.txt` – shell script injected as a runcmd block
-- `amd64-tools.sh` – additional tooling script
+- `cloud-init-template.yml`: base template (users and runcmd are overwritten by the generator)
+- `package-config.txt`: list of runcmd lines to execute (one per line)
+- `system-config.txt`: shell script injected as a runcmd block
+- `amd64-tools.sh`: additional tooling script
 
 ---
 
 ## Proxmox (remote server)
 
-The Proxmox backend runs all operations remotely via SSH — the cloud image is downloaded directly on the Proxmox host, and cloud-init snippets are uploaded via SCP. No large file transfers to your local machine.
-
-### prerequisites
-
-**On your local machine:**
-- SSH key-based access to the Proxmox host must be set up:
-  ```bash
-  ssh-copy-id root@<proxmox-host>
-  ```
-- `mkpasswd` must be installed:
-  ```bash
-  sudo apt-get install whois
-  ```
-
-**On the Proxmox host:**
-- The `local` storage must have the **Snippets** content type enabled:
-  Datacenter → Storage → local → Edit → check **Snippets**
-- `qemu-guest-agent` should be installed in the VM template or via cloud-init `packages` so that IP detection works after boot.
-
-### run
+The Proxmox backend runs all operations remotely via SSH. The cloud image is downloaded directly on the Proxmox host, and the cloud-init snippets are uploaded via SCP.
 
 ```bash
 uv run debian-cloud-init-proxmox
@@ -185,59 +166,7 @@ uv run debian-cloud-init-proxmox
 debian-cloud-init-proxmox
 ```
 
-The first run asks for all parameters interactively and saves them to `.proxmox-session`:
-
-| Parameter | Default | Description |
-|-----------|---------|-------------|
-| Proxmox Host | — | IP or hostname of the Proxmox server |
-| SSH User | `root` | SSH user on Proxmox |
-| Node Name | `pve` | Proxmox node name |
-| VM ID | — | Numeric VM ID (e.g. `100`) |
-| Storage Pool | `local-lvm` | Storage pool for disk and cloud-init drive |
-| Snippets Path | `/var/lib/vz/snippets` | Path for cloud-init snippet files on Proxmox |
-| Network Bridge | `vmbr0` | Bridge interface for the VM network |
-| Distro / Arch | `debian/13`, `amd64` | Same options as KVM backend |
-| VM Name, User, Password, SSH Key | — | Same as KVM backend |
-
-Subsequent runs detect the existing VM and offer to show the IP or recreate it.
-
-### what happens on each run
-
-1. `cloud-init.yml` is generated locally from the `templates/` directory
-2. `user-data` and `meta-data` are uploaded via SCP to the snippets directory on Proxmox
-3. The cloud image is downloaded directly on the Proxmox host (into `/var/lib/vz/template/iso/`) if not already present
-4. `qm create` → `qm importdisk` → disk attached as `scsi0` → resized to 30 GB
-5. Cloud-init drive (`ide2`) added, `--cicustom` pointed at the uploaded snippets
-6. VM is started; IP is retrieved via `pvesh` + qemu-guest-agent
-
-### install as wheel
-
-```bash
-uv build
-uv tool install dist/debian_cloud_init-0.1.0-py3-none-any.whl
-debian-cloud-init-proxmox
-```
-
-### manual Proxmox commands (reference)
-
-```bash
-# import a cloud image manually
-qm create 100 --name debian13 --memory 4096 --cores 2 --net0 virtio,bridge=vmbr0
-qm importdisk 100 /var/lib/vz/template/iso/debian-13-generic-amd64.qcow2 local-lvm --format qcow2
-qm set 100 --scsihw virtio-scsi-pci --scsi0 local-lvm:vm-100-disk-0
-qm set 100 --ide2 local-lvm:cloudinit
-qm set 100 --cicustom "user=local:snippets/myvm-user-data.yml,meta=local:snippets/myvm-meta-data.yml"
-qm set 100 --boot order=scsi0
-qm resize 100 scsi0 30G
-qm start 100
-
-# delete a vm
-qm stop 100
-qm destroy 100 --destroy-unreferenced-disks 1 --purge 1
-
-# get IP via guest agent
-pvesh get /nodes/pve/qemu/100/agent/network-get-interfaces --output-format json
-```
+Prerequisites, parameters, the session file, the individual `qm` steps and the differences to the libvirt backend are described in [proxmox_cloud_init/proxmox_cloud_init.md](proxmox_cloud_init/proxmox_cloud_init.md).
 
 ---
 
