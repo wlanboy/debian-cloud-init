@@ -11,7 +11,7 @@ from debian_cloud_init.cloud_init import (
 )
 from debian_cloud_init.ui import ask_yes_no, fail, progress, success
 
-from .session import delete_session, get_or_create_session
+from .session import get_or_create_session
 from .vm import (
     ProxmoxTarget,
     create_vm,
@@ -121,8 +121,8 @@ def main():
             return
 
         if ask_yes_no(f"Soll VM {vmid} ({vmname}) gelöscht und neu erstellt werden?"):
+            # Session bleibt erhalten: die VM wird mit denselben Parametern neu angelegt.
             delete_vm(target, vmid, vmname, skip_confirm=True)
-            delete_session(vmname)
         else:
             return
 
